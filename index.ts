@@ -32,19 +32,32 @@ export default class CaptchaAdapterCloudflare implements CaptchaAdapter {
 
   getRenderWidgetCode(): string {
     return `
-      window.renderCaptchaWidgetCloudflare = function(containerId, siteKey, onSuccess) {
-        if (!window.turnstile) {
-          console.error('Turnstile script is not loaded');
-          return;
-        }
-        return window.turnstile.render('#' + containerId, {
-          sitekey: siteKey,
-          callback: function(token) {
-            if (typeof onSuccess === 'function') {
-              onSuccess(token);
-            }
+      window.renderCaptchaWidgetCloudflare = function(containerId, siteKey, onSuccess, onExpired) {
+        const container = document.getElementById(containerId);
+        function render() {
+          // the login page replaced or closed the container while the script was loading
+          if (!container.isConnected) {
+            return;
           }
-        });
+          if (!window.turnstile) {
+            setTimeout(render, 100);
+            return;
+          }
+          return window.turnstile.render(container, {
+            sitekey: siteKey,
+            callback: function(token) {
+              if (typeof onSuccess === 'function') {
+                onSuccess(token);
+              }
+            },
+            'expired-callback': function() {
+              if (typeof onExpired === 'function') {
+                onExpired();
+              }
+            }
+          });
+        }
+        return render();
       };
     `;
   }
